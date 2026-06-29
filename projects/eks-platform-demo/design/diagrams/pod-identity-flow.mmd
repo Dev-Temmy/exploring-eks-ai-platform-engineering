@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Pod as Pod (ServiceAccount)
+    participant IMDS as Instance Metadata\nService (IMDS)
+    participant EKS as EKS Pod Identity\nAgent (DaemonSet)
+    participant STS as AWS STS
+    participant SM as Secrets Manager\n/ Parameter Store
+
+    Pod->>EKS: Request credentials via\n169.254.170.23
+    EKS->>STS: AssumeRoleForPodIdentity\n(cluster ARN + SA name)
+    STS-->>EKS: Temporary credentials\n(1-hour TTL)
+    EKS-->>Pod: AWS credentials
+    Pod->>SM: GetSecretValue / GetParameter
+    SM-->>Pod: Secret value (PCI-DSS encrypted)
+    Note over Pod,SM: All traffic via VPC endpoints\n(no internet egress)

@@ -1,0 +1,24 @@
+graph TB
+    subgraph Primary["Primary Region (us-east-1)"]
+        EKS1[EKS 1.36 Cluster\neks-platform-demo-primary]
+        subgraph NodePools1["NodePools"]
+            NP1[default\nc7g/m7g Spot]
+            NP2[batch\nc7g/r7g Spot]
+            NP3[gpu-inference\ng5/inf2 On-Demand]
+            NP4[gpu-training\np4d/g5 On-Demand+Spot]
+            NP5[platform\nm7g On-Demand]
+        end
+    end
+    subgraph DR1["Warm Standby 1 (us-west-2)"]
+        EKS2[EKS 1.36 Cluster\neks-platform-demo-dr1]
+    end
+    subgraph DR2["Warm Standby 2 (eu-west-1)"]
+        EKS3[EKS 1.36 Cluster\neks-platform-demo-dr2]
+    end
+    R53[Route 53\nHealth-Based Routing]
+    R53 --> EKS1
+    R53 -.->|Failover| EKS2
+    R53 -.->|Failover| EKS3
+    ECR[Centralized ECR\nPrivate Registry] --> EKS1
+    ECR --> EKS2
+    ECR --> EKS3

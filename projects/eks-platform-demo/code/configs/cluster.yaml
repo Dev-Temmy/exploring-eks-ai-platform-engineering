@@ -1,0 +1,29 @@
+name: eks-platform-demo-primary
+version: "1.36"
+region: us-east-1
+environment: development
+
+vpc_id: vpc-0c467ed400a15ef9a
+private_subnet_ids:
+  - subnet-0948aa683f9a033ff
+  - subnet-03941de3b7d4b0adb
+  - subnet-0ce21e7573f92df50
+
+# Public+private for workshop (dev); set false for production
+endpoint_public_access: true
+endpoint_private_access: true
+
+# All 5 control-plane log types for PCI-DSS audit
+cluster_enabled_log_types:
+  - api
+  - audit
+  - authenticator
+  - controllerManager
+  - scheduler
+
+log_retention_days: 365
+
+# KMS encryption for Secrets at rest
+kms_key_create: true
+
+authentication_mode: API_AND_CONFIG_MAP

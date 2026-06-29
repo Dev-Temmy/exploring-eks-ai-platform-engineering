@@ -1,0 +1,29 @@
+graph TB
+    subgraph VPC["VPC (10.0.0.0/16) — Prefix Delegation enabled"]
+        subgraph AZ1["Availability Zone A"]
+            PUB1[Public Subnet\n10.0.1.0/24\nNAT Gateway]
+            PRIV1[Private Subnet\n10.0.10.0/22\nWorker Nodes]
+        end
+        subgraph AZ2["Availability Zone B"]
+            PUB2[Public Subnet\n10.0.2.0/24\nNAT Gateway]
+            PRIV2[Private Subnet\n10.0.14.0/22\nWorker Nodes]
+        end
+        subgraph AZ3["Availability Zone C"]
+            PUB3[Public Subnet\n10.0.3.0/24\nNAT Gateway]
+            PRIV3[Private Subnet\n10.0.18.0/22\nWorker Nodes]
+        end
+        subgraph Endpoints["VPC Endpoints (Air-gapped)"]
+            EP1[ECR API + DKR]
+            EP2[S3 Gateway]
+            EP3[STS / IAM]
+            EP4[CloudWatch Logs]
+            EP5[SSM]
+            EP6[EKS API]
+        end
+        ALB[Application Load Balancer\nvia LBC v3.4.0]
+    end
+    Internet[Internet] --> ALB
+    PUB1 --> PRIV1
+    PUB2 --> PRIV2
+    PUB3 --> PRIV3
+    PRIV1 & PRIV2 & PRIV3 --> Endpoints

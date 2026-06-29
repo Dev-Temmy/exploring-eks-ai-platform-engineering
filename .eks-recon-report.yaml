@@ -1,0 +1,366 @@
+# EKS Reconnaissance Report
+# Generated: 2026-06-29
+# Cluster: ex-karpenter-apex
+# Region: us-east-1
+# Modules: cluster-basics, compute, networking, security, addons, observability, workloads, storage, iac, cicd
+
+cluster:
+  name: ex-karpenter-apex
+  region: us-east-1
+  version: "1.32"
+  platform_version: eks.46
+  endpoint: https://E91B33A90EC2BE196377D2660AF07F8B.gr7.us-east-1.eks.amazonaws.com
+  arn: arn:aws:eks:us-east-1:624870858413:cluster/ex-karpenter-apex
+  status: ACTIVE
+  created_at: "2026-06-27T13:53:25.501000+00:00"
+
+compute:
+  strategy: Mixed
+  auto_mode:
+    enabled: false
+  karpenter:
+    detected: true
+    version: "1.0.2 (Helm chart); karpenter.sh/v1 NodePool API confirmed"
+    nodepools: 1
+    nodepool_names:
+      - default
+  mng:
+    detected: false
+    count: 0
+    groups: []
+  fargate:
+    detected: true
+    profiles: 1  # Karpenter controller pods run on Fargate
+  self_managed:
+    detected: false
+    node_count: 0
+  nodes:
+    - name: ip-10-0-31-225.ec2.internal
+      compute_type: karpenter
+      instance_type: c5a.xlarge
+      capacity_type: spot
+      nodepool: default
+      zone: us-east-1b
+    - name: ip-10-0-44-210.ec2.internal
+      compute_type: karpenter
+      instance_type: c6a.xlarge
+      capacity_type: spot
+      nodepool: default
+      zone: us-east-1c
+    - name: fargate-ip-10-0-0-188.ec2.internal
+      compute_type: fargate
+      zone: us-east-1a
+    - name: fargate-ip-10-0-23-75.ec2.internal
+      compute_type: fargate
+      zone: us-east-1b
+
+networking:
+  vpc:
+    id: vpc-0c467ed400a15ef9a
+    cidr: 10.0.0.0/16
+    subnets: 6
+    available_ips: 12961
+  cni:
+    type: vpc-cni
+    version: v1.21.2-eksbuild.2
+    config:
+      prefix_delegation: false
+      network_policy_enabled: false
+      custom_networking: false
+      security_groups_for_pods: false
+  service_cidr: 172.20.0.0/16
+  endpoint_access:
+    public: true
+    private: true
+    public_cidrs:
+      - 0.0.0.0/0
+  ingress:
+    controllers: []
+    ingress_classes: []
+  service_mesh:
+    detected: false
+    type: none
+  network_policies:
+    count: 0
+    namespaces_with_policies: []
+
+security:
+  authentication:
+    mode: API_AND_CONFIG_MAP
+    access_entries: 4
+  iam_for_pods:
+    pod_identity:
+      detected: true
+      associations: 0  # Agent addon active but no workload associations configured
+    irsa:
+      detected: true
+      service_accounts_with_irsa: 1  # karpenter/karpenter -> KarpenterController IAM role
+  secrets:
+    kms_encryption:
+      enabled: true
+      kms_key_arn: arn:aws:kms:us-east-1:624870858413:key/b542171d-cf89-46e9-9785-e16de0622aa3
+    external_secrets_operator:
+      detected: false
+      version: null
+      external_secrets_count: 0
+      secret_stores: 0
+    secrets_store_csi:
+      detected: false
+      aws_provider: false
+      secret_provider_classes: 0
+  pod_security:
+    psa_enabled: false
+    namespaces_with_labels: 0
+    enforcement_levels:
+      restricted: 0
+      baseline: 0
+      privileged: 0
+  policy_engines:
+    kyverno:
+      detected: false
+    opa_gatekeeper:
+      detected: false
+  admission_webhooks:
+    validating_webhooks: 1
+    mutating_webhooks: 3
+    notable:
+      - vpc-resource-validating-webhook  # AWS system
+      - 0500-amazon-eks-fargate-mutation.amazonaws.com  # AWS system
+      - pod-identity-webhook  # AWS system
+      - vpc-resource-mutating-webhook  # AWS system
+  rbac:
+    cluster_roles: 89
+    cluster_role_bindings: 72
+    overly_permissive_roles:
+      - cluster-admin  # Standard system role only; no unexpected privileged bindings
+
+addons:
+  eks_managed:
+    count: 3
+    list:
+      - name: eks-pod-identity-agent
+        version: v1.3.10-eksbuild.3
+        status: ACTIVE
+      - name: kube-proxy
+        version: v1.32.13-eksbuild.14
+        status: ACTIVE
+      - name: vpc-cni
+        version: v1.21.2-eksbuild.2
+        status: ACTIVE
+  helm_releases:
+    count: 1
+    list:
+      - name: karpenter
+        namespace: karpenter
+        chart: karpenter
+        version: "1.0.2"
+        status: deployed
+  crds:
+    count: 10
+    notable:
+      - nodepools.karpenter.sh
+      - nodeclaims.karpenter.sh
+      - ec2nodeclasses.karpenter.k8s.aws
+      - securitygrouppolicies.vpcresources.k8s.aws
+      - applicationnetworkpolicies.networking.k8s.aws
+      - clusternetworkpolicies.networking.k8s.aws
+  auto_mode_features:
+    elb: false
+    block_storage: false
+    compute: false
+
+observability:
+  control_plane_logging:
+    enabled_types:
+      - api
+      - audit
+      - authenticator
+    disabled_types:
+      - controllerManager
+      - scheduler
+    log_group: /aws/eks/ex-karpenter-apex/cluster
+  container_insights:
+    enabled: false
+    enhanced: false
+  metrics:
+    metrics_server:
+      detected: false
+    prometheus:
+      detected: false
+      namespace: null
+    grafana:
+      detected: false
+      namespace: null
+  logging:
+    fluent_bit:
+      detected: false
+    fluentd:
+      detected: false
+    cloudwatch_agent:
+      detected: false
+  tracing:
+    xray:
+      detected: false
+    otel:
+      detected: false
+
+workloads:
+  namespaces:
+    total: 5
+    user_namespaces:
+      - default
+      - karpenter
+  pods:
+    total: 14
+    by_namespace:
+      - namespace: default
+        count: 4
+      - namespace: karpenter
+        count: 2
+      - namespace: kube-system
+        count: 8
+  deployments:
+    total: 4
+    list:
+      - name: inflate
+        namespace: default
+        replicas: 3
+      - name: singleton-app
+        namespace: default
+        replicas: 1
+        image: nginx:latest
+      - name: karpenter
+        namespace: karpenter
+        replicas: 2
+      - name: coredns
+        namespace: kube-system
+        replicas: 2
+  statefulsets:
+    total: 0
+    list: []
+  daemonsets:
+    total: 3
+    list:
+      - name: aws-node
+        namespace: kube-system
+      - name: eks-pod-identity-agent
+        namespace: kube-system
+      - name: kube-proxy
+        namespace: kube-system
+  services:
+    total: 4
+    by_type:
+      ClusterIP: 4
+      LoadBalancer: 0
+      NodePort: 0
+  ingresses:
+    total: 0
+    list: []
+  storage:
+    pvcs:
+      total: 0
+
+storage:
+  csi_drivers:
+    ebs:
+      detected: false
+      version: null
+      managed_by: null
+      note: Only legacy in-tree kubernetes.io/aws-ebs provisioner via gp2 StorageClass
+    efs:
+      detected: true
+      version: null
+      managed_by: self-managed
+      note: CSIDriver object present but no EFS StorageClass configured
+    s3:
+      detected: false
+  storage_classes:
+    count: 1
+    default: null  # No default StorageClass annotated
+    list:
+      - name: gp2
+        provisioner: kubernetes.io/aws-ebs
+        volume_binding_mode: WaitForFirstConsumer
+        reclaim_policy: Delete
+        encrypted: false
+  pvcs:
+    total: 0
+    by_status:
+      bound: 0
+      pending: 0
+  snapshots:
+    controller_installed: false
+    snapshot_classes: 0
+    volume_snapshots: 0
+
+iac:
+  tool: Terraform
+  confidence: high
+  evidence:
+    type: workspace_files_and_tags
+    details: >
+      Terraform files found at /workshop/sample-apex-skills/examples/infrastructure/karpenter/
+      using terraform-aws-modules/eks/aws. terraform.tfstate present locally.
+      Cluster tags confirm: "terraform-aws-modules: eks", "GithubRepo: github.com/aws-samples/sample-apex-skills"
+  workspace:
+    terraform:
+      detected: true
+      files:
+        - examples/infrastructure/karpenter/eks.tf
+        - examples/infrastructure/karpenter/karpenter.tf
+        - examples/infrastructure/karpenter/main.tf
+      state_backend: local
+    cloudformation:
+      detected: false
+    cdk:
+      detected: false
+    eksctl:
+      detected: false
+    pulumi:
+      detected: false
+  tags:
+    terraform_managed: true
+    eksctl_created: false
+    cfn_stack_id: null
+
+cicd:
+  workspace:
+    github_actions:
+      detected: false
+      workflows: []
+    gitlab_ci:
+      detected: false
+    jenkins:
+      detected: false
+    other: null
+  gitops:
+    argocd:
+      detected: false
+    flux:
+      detected: false
+  deployment_method:
+    primary: none-detected
+    evidence: No CI/CD config files or GitOps controllers found; cluster managed via direct Terraform/kubectl
+
+cross_module_insights:
+  - finding: Karpenter detected but only using IRSA; Pod Identity agent is installed but has zero workload associations configured
+    severity: low
+    recommendation: Migrate Karpenter (and new workloads) to Pod Identity associations for simpler, more secure IAM delegation
+  - finding: Public endpoint open to 0.0.0.0/0 with no network policies configured
+    severity: medium
+    recommendation: Restrict public endpoint CIDRs to known IP ranges; add network policies for namespace isolation
+  - finding: No observability stack installed (no metrics-server, Prometheus, Container Insights, Fluent Bit, or OTEL)
+    severity: high
+    recommendation: Install metrics-server for HPA and kubectl top; add CloudWatch agent or ADOT for Container Insights
+  - finding: No Pod Security Admission labels on any namespace; no policy engine (Kyverno/OPA) installed
+    severity: medium
+    recommendation: Apply PSA baseline labels at minimum to kube-system and user namespaces
+  - finding: Storage relies on legacy in-tree EBS provisioner (gp2); no default StorageClass
+    severity: medium
+    recommendation: Install aws-ebs-csi-driver addon, create gp3 StorageClass, set as default
+  - finding: Control plane logging incomplete (controllerManager and scheduler disabled)
+    severity: low
+    recommendation: Enable all 5 control plane log types for full auditability
+  - finding: No ingress controller, no LoadBalancer services, no ingress resources
+    severity: informational
+    recommendation: Install AWS Load Balancer Controller if external traffic routing is needed

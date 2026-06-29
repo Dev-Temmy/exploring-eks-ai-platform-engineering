@@ -1,0 +1,106 @@
+project_name: eks-platform-demo
+cluster_name: eks-platform-demo-primary
+region: us-east-1
+eks_version: "1.36"
+eks_mode: standard
+environment: development
+pattern: "1"
+
+vpc:
+  id: vpc-0c467ed400a15ef9a
+  name: ex-karpenter-apex
+  private_subnets:
+    - subnet-0948aa683f9a033ff   # us-east-1a
+    - subnet-03941de3b7d4b0adb   # us-east-1b
+    - subnet-0ce21e7573f92df50   # us-east-1c
+
+state_backend:
+  bucket: eks-ptform-demo-tfstate
+  key: eks-platform-demo/terraform.tfstate
+  region: us-east-1
+
+availability_zones: 3
+
+compute:
+  provisioner: karpenter
+  karpenter_version: v1.13.0
+  node_pools:
+    - name: default
+      instance_types: [c7g.large, c7g.xlarge, m7g.large, m7g.xlarge]
+      capacity_type: spot
+      arch: arm64
+      workload: web/api
+    - name: batch
+      instance_types: [c7g.2xlarge, c7g.4xlarge, r7g.2xlarge, r7g.4xlarge]
+      capacity_type: spot
+      arch: arm64
+      workload: batch/data
+    - name: gpu-inference
+      instance_types: [g5.xlarge, g5.2xlarge, inf2.xlarge]
+      capacity_type: on-demand
+      workload: ml-inference
+    - name: gpu-training
+      instance_types: [p4d.24xlarge, g5.12xlarge, g5.48xlarge]
+      capacity_type: on-demand+spot
+      workload: ml-training
+    - name: platform
+      instance_types: [m7g.large, m7g.xlarge]
+      capacity_type: on-demand
+      arch: arm64
+      workload: platform-addons
+
+network:
+  air_gapped: true
+  vpc_endpoints_only: true
+  prefix_delegation: true
+  proxy:
+    enabled: false
+
+registry:
+  type: private
+  provider: ecr
+  account_id: "624870858413"
+
+compliance:
+  pci_dss: true
+  mode: audit
+
+addons:
+  aws_load_balancer_controller:
+    enabled: true
+    chart_version: "3.4.0"
+  external_secrets:
+    enabled: true
+    chart_version: "2.7.0"
+  kyverno:
+    enabled: true
+    chart_version: "3.8.1"
+  metrics_server:
+    enabled: true
+    chart_version: "3.13.1"
+  velero:
+    enabled: true
+    chart_version: "12.1.0"
+    auth: pod_identity
+  cloudwatch_observability:
+    enabled: true
+
+pod_security_standard:
+  platform: baseline
+  tenants: restricted
+
+policy_as_code:
+  engine: kyverno
+  mode: audit
+
+multi_tenancy:
+  enabled: true
+  tenant_count: 5
+  model: soft
+  isolation: namespace+rbac+networkpolicy
+  onboarding: kyverno-generate
+
+multi_account: false
+auth_model: pod_identity
+
+cicd: none

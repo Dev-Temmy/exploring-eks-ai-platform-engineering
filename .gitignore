@@ -1,0 +1,12 @@
+# Claude Code local settings and symlinked skills
+.claude/settings.local.json
+.claude/skills/
+
+# Workshop tutor local server config
+.mcp.json
+
+# Terraform module cache
+**/.terraform/modules/
+
+# Binary/temp files
+*[^[:print:]]*

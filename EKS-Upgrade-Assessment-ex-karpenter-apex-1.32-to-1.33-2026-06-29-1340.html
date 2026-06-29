@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EKS Upgrade Readiness Assessment</title>
+    <style>
+
+:root {
+    --color-bg: #ffffff;
+    --color-text: #16191f;
+    --color-heading: #0972d3;
+    --color-border: #e9ebed;
+    --color-code-bg: #f2f3f3;
+    --color-table-header: #f2f3f3;
+    --color-green: #037f0c;
+    --color-amber: #8d6605;
+    --color-red: #d91515;
+    --color-green-bg: #f2fcf3;
+    --color-amber-bg: #fffce9;
+    --color-red-bg: #fff7f7;
+    --color-link: #0972d3;
+    --color-blockquote-border: #0972d3;
+    --color-blockquote-bg: #f2f8fd;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Amazon Ember", "Helvetica Neue", Roboto, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--color-text);
+    background: var(--color-bg);
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px;
+}
+
+h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--color-heading);
+    margin: 32px 0 16px 0;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--color-heading);
+}
+
+h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--color-heading);
+    margin: 28px 0 12px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 20px 0 8px 0;
+}
+
+h4 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 16px 0 6px 0;
+}
+
+p {
+    margin: 8px 0;
+}
+
+a {
+    color: var(--color-link);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13px;
+}
+
+th {
+    background: var(--color-table-header);
+    font-weight: 700;
+    text-align: left;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+}
+
+td {
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    vertical-align: top;
+}
+
+tr:nth-child(even) {
+    background: #fafafa;
+}
+
+code {
+    font-family: "Monaco", "Menlo", "Consolas", monospace;
+    font-size: 12px;
+    background: var(--color-code-bg);
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+pre {
+    background: #1b2028;
+    color: #d4d4d4;
+    padding: 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+pre code {
+    background: none;
+    padding: 0;
+    color: inherit;
+}
+
+blockquote {
+    border-left: 4px solid var(--color-blockquote-border);
+    background: var(--color-blockquote-bg);
+    padding: 12px 16px;
+    margin: 12px 0;
+    border-radius: 0 4px 4px 0;
+}
+
+ul, ol {
+    margin: 8px 0 8px 24px;
+}
+
+li {
+    margin: 4px 0;
+}
+
+hr {
+    border: none;
+    border-top: 1px solid var(--color-border);
+    margin: 24px 0;
+}
+
+/* Score styling */
+.score-ready { color: var(--color-green); font-weight: 700; }
+.score-good { color: var(--color-green); font-weight: 700; }
+.score-fair { color: var(--color-amber); font-weight: 700; }
+.score-risky { color: var(--color-red); font-weight: 700; }
+.score-not-ready { color: var(--color-red); font-weight: 700; }
+
+/* Severity badges */
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.badge-high { background: var(--color-red-bg); color: var(--color-red); }
+.badge-medium { background: var(--color-amber-bg); color: var(--color-amber); }
+.badge-low { background: var(--color-green-bg); color: var(--color-green); }
+
+/* Checkbox styling */
+input[type="checkbox"] {
+    margin-right: 6px;
+}
+
+/* Print styles */
+@media print {
+    body { max-width: 100%; padding: 20px; }
+    pre { white-space: pre-wrap; word-wrap: break-word; }
+    h1, h2, h3 { page-break-after: avoid; }
+    table { page-break-inside: avoid; }
+}
+
+/* Status icons in tables */
+td:first-child {
+    white-space: nowrap;
+}
+
+.timestamp {
+    color: #687078;
+    font-size: 12px;
+    margin-top: -8px;
+}
+
+    </style>
+</head>
+<body>
+<h1>EKS Upgrade Readiness Assessment</h1>
+<table><tr><th>Field</th><th>Value</th></tr><tr><td>Cluster</td><td>ex-karpenter-apex</td></tr><tr><td>Region</td><td>us-east-1</td></tr><tr><td>Account</td><td>624870858413</td></tr><tr><td>Current Version</td><td>1.32</td></tr><tr><td>Target Version</td><td>1.33</td></tr><tr><td>Assessment Date</td><td>2026-06-29 14:00</td></tr></table>
+<hr>
+<h2>Readiness Score: 59% — NOT <span class="score-ready">READY</span></h2>
+<p>This cluster has one hard blocker that prevents upgrading to Kubernetes 1.33: <strong>Karpenter v1.0.2 is incompatible with k8s 1.33</strong> (the compatibility matrix requires Karpenter ≥ 1.5). Upgrading the control plane while Karpenter v1.0.2 is running will break node provisioning entirely. In addition, Karpenter is currently crash-looping (445+ pod restarts over 38+ hours), meaning this issue must be resolved regardless of any upgrade plans. The arithmetic score is 79%, but the hard blocker caps the final score at 59% — NOT <span class="score-ready">READY</span>.</p>
+<p>Once Karpenter is upgraded to ≥ 1.5 (and stabilised), the remaining items are minor: a few add-on updates, two workloads with best-practice gaps, and one drain-blocking PDB. None of those alone would prevent the upgrade.</p>
+<h3>Score Breakdown</h3>
+<table><tr><th>Category</th><th>Status</th><th>Deduction</th><th>Details</th></tr><tr><td>Breaking Changes</td><td>✅</td><td>-0 pts</td><td>No removed APIs in use; no AL2 nodes</td></tr><tr><td>Deprecated APIs</td><td>✅</td><td>-0 pts</td><td>All resources use current API versions (policy/v1, apps/v1, etc.)</td></tr><tr><td>Node Readiness</td><td>✅</td><td>-0 pts</td><td>All nodes at v1.32 (skew=1); subnets have 4,059–4,088 free IPs</td></tr><tr><td>Add-on Compatibility</td><td>⚠️</td><td>-3 pts</td><td>vpc-cni, kube-proxy, coredns all need updates; none incompatible</td></tr><tr><td>Karpenter</td><td>❌</td><td>-10 pts</td><td>v1.0.2 incompatible with k8s 1.33 (requires ≥1.5) — <strong>HARD BLOCKER</strong></td></tr><tr><td>Workload Risks</td><td>⚠️</td><td>-7 pts</td><td>1 single-replica deploy; drain-blocking PDB; missing probes/requests</td></tr><tr><td>AWS Upgrade Insights</td><td>✅</td><td>-0 pts</td><td>5/5 insights PASSING</td></tr><tr><td>AL2 / AMI</td><td>✅</td><td>-0 pts</td><td>All nodes run Bottlerocket (Karpenter EC2) or Fargate Minimal — no AL2</td></tr><tr><td>Behavioral Changes</td><td>⚠️</td><td>-1 pt</td><td>1.33 tightens anonymous auth defaults</td></tr><tr><td>Unsupported Version</td><td>✅</td><td>-0 pts</td><td>On Extended Support (ends 2027-03-23); not expired</td></tr><tr><td><strong>Total</strong></td><td></td><td><strong>-21 pts (→ 79%)</strong></td><td><strong>Hard blocker override → 59% NOT <span class="score-ready">READY</span></strong></td></tr></table>
+<p><strong>Hard blocker applied:</strong> Karpenter v1.0.2 is incompatible with Kubernetes 1.33 → score capped at min(79, 59) = <strong>59%</strong></p>
+<hr>
+<h2>Blockers &amp; Critical Actions</h2>
+<h3>Blocker 1: Karpenter v1.0.2 Incompatible with Kubernetes 1.33</h3>
+<ul><li><strong>Severity:</strong> CRITICAL (Hard Blocker)</li><li><strong>What we found:</strong> Karpenter v1.0.2 (Helm chart) is installed and manages the cluster&#x27;s EC2 Spot nodes. The official <a href="https://karpenter.sh/docs/upgrading/compatibility/">Karpenter compatibility matrix</a> requires Karpenter ≥ 1.5 for Kubernetes 1.33. The current version is 5 minor releases behind the minimum required.</li><li><strong>Compound risk:</strong> Karpenter is also currently crash-looping (445+ pod restarts, 38+ hours). The controller must be repaired and upgraded before any upgrade attempt.</li><li><strong>Impact if not addressed:</strong> After upgrading the control plane to 1.33, Karpenter v1.0.2 will fail to launch or manage nodes. The cluster will be unable to scale out, and existing Karpenter-managed nodes may not recover after disruption. The cluster would be effectively broken.</li><li><strong>Remediation — sequenced upgrade path:</strong></li></ul>
+<blockquote><p><strong>Warning:</strong> Karpenter has a strict version-skew policy. Each Karpenter minor version only supports a window of Kubernetes minor versions. Upgrade Karpenter in steps (e.g., 1.0 → 1.2 → 1.4 → 1.5+) rather than jumping directly to the latest version. Always check the compatibility matrix for each step.</p></blockquote>
+<p><strong>Step 1: Fix the current crash-loop first</strong></p>
+<pre><code class="language-bash">  # Diagnose current failure
+  kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter --tail=100
+
+  # Check Karpenter SA and IRSA role
+  kubectl get sa -n karpenter karpenter -o yaml
+  aws iam get-role --role-name KarpenterController --region us-east-1
+
+  # Check NodePool status
+  kubectl describe nodepool default</code></pre>
+<p><strong>Step 2: Upgrade Karpenter via Helm to ≥ 1.5 (in steps)</strong></p>
+<pre><code class="language-bash">  # Check installed chart version
+  helm list -n karpenter
+
+  # Example: upgrade to v1.5.x (adjust version as appropriate — check GitHub releases first)
+  # https://github.com/aws/karpenter-provider-aws/releases
+  helm upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
+    --version 1.5.0 \
+    --namespace karpenter \
+    --reuse-values \
+    --wait
+
+  # Verify Karpenter is healthy after upgrade
+  kubectl get pods -n karpenter
+  kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter --tail=50</code></pre>
+<p><strong>Step 3: Update EC2NodeClass AMI family for k8s 1.33</strong></p>
+<pre><code class="language-bash">  # After control plane upgrade, update EC2NodeClass to reference k8s-1.33 AMIs
+  kubectl edit ec2nodeclass default
+  # Change: amiFamily: Bottlerocket (verify AMI selector for 1.33 Bottlerocket AMIs)</code></pre>
+<ul><li><strong>References:</strong></li><li>https://karpenter.sh/docs/upgrading/compatibility/</li><li>https://github.com/aws/karpenter-provider-aws/releases</li><li>https://docs.aws.amazon.com/eks/latest/userguide/karpenter.html</li></ul>
+<hr>
+<h3>Blocker 2: Drain-Blocking PDB (singleton-pdb)</h3>
+<ul><li><strong>Severity:</strong> HIGH</li><li><strong>What we found:</strong> <code>singleton-pdb</code> in namespace <code>default</code> has <code>minAvailable: 1</code> targeting <code>singleton-app</code> (which runs only 1 replica). This results in <code>disruptionsAllowed: 0</code>. Any <code>kubectl drain</code> will hang indefinitely, blocking node upgrades.</li><li><strong>Impact if not addressed:</strong> Node drain operations will block indefinitely during the upgrade. The upgrade will stall with nodes stuck in <code>SchedulingDisabled</code>.</li><li><strong>Remediation (choose one before the upgrade window):</strong></li></ul>
+<p><strong>Option A — Scale up temporarily:</strong></p>
+<pre><code class="language-bash">  kubectl scale deployment singleton-app -n default --replicas=2
+  # After all nodes drain and recover, scale back down if desired
+  kubectl scale deployment singleton-app -n default --replicas=1</code></pre>
+<p><strong>Option B — Temporarily remove the PDB:</strong></p>
+<pre><code class="language-bash">  kubectl delete pdb singleton-pdb -n default
+  # Re-apply after upgrade
+  kubectl apply -f singleton-pdb.yaml</code></pre>
+<p><strong>Option C — Fix the PDB to allow disruptions:</strong></p>
+<pre><code class="language-bash">  kubectl patch pdb singleton-pdb -n default \
+    -p &#x27;{&quot;spec&quot;:{&quot;minAvailable&quot;:0}}&#x27;</code></pre>
+<ul><li><strong>Reference:</strong> https://docs.aws.amazon.com/eks/latest/best-practices/pod-disruption-budgets.html</li></ul>
+<hr>
+<h2>Recommended Actions</h2>
+<h3>Rec 1: Update kube-proxy to v1.33 After Control Plane Upgrade</h3>
+<ul><li><strong>Severity:</strong> MEDIUM</li><li><strong>What we found:</strong> kube-proxy is currently at <code>v1.32.13-eksbuild.14</code>. After the control plane upgrades to 1.33, kube-proxy will be one minor version behind. EKS allows N-1 skew, but updating to the matching version is best practice.</li><li><strong>Remediation:</strong></li></ul>
+<pre><code class="language-bash">  aws eks update-addon \
+    --cluster-name ex-karpenter-apex \
+    --addon-name kube-proxy \
+    --addon-version v1.33.10-eksbuild.13 \
+    --region us-east-1</code></pre>
+<h3>Rec 2: Update vpc-cni to v1.22.2-eksbuild.1</h3>
+<ul><li><strong>Severity:</strong> MEDIUM</li><li><strong>What we found:</strong> vpc-cni is at <code>v1.21.2-eksbuild.2</code>; latest compatible with k8s 1.33 is <code>v1.22.2-eksbuild.1</code>. Update recommended before or immediately after the upgrade.</li><li><strong>Remediation:</strong></li></ul>
+<pre><code class="language-bash">  aws eks update-addon \
+    --cluster-name ex-karpenter-apex \
+    --addon-name vpc-cni \
+    --addon-version v1.22.2-eksbuild.1 \
+    --region us-east-1</code></pre>
+<h3>Rec 3: Review Self-Managed CoreDNS Version</h3>
+<ul><li><strong>Severity:</strong> MEDIUM</li><li><strong>What we found:</strong> CoreDNS is self-managed (not an EKS managed add-on) running image <code>v1.11.4-eksbuild.39</code>. The latest EKS-managed CoreDNS for k8s 1.33 is <code>v1.13.2-eksbuild.11</code>. While CoreDNS v1.11 is functional with k8s 1.33, consider adopting the EKS managed add-on or updating the self-managed deployment.</li><li><strong>Remediation:</strong></li></ul>
+<pre><code class="language-bash">  # Option A: Convert to EKS managed add-on
+  aws eks create-addon \
+    --cluster-name ex-karpenter-apex \
+    --addon-name coredns \
+    --addon-version v1.13.2-eksbuild.11 \
+    --region us-east-1
+
+  # Option B: Update the self-managed deployment image
+  kubectl set image deployment/coredns -n kube-system \
+    coredns=602401143452.dkr.ecr.us-east-1.amazonaws.com/eks/coredns:v1.13.2-eksbuild.11</code></pre>
+<h3>Rec 4: inflate — Add Memory Requests and PodDisruptionBudget</h3>
+<ul><li><strong>Severity:</strong> MEDIUM</li><li><strong>What we found:</strong> <code>inflate</code> (3 replicas) is missing memory resource requests and has no PodDisruptionBudget. Without memory requests, Karpenter cannot bin-pack nodes efficiently. Without a PDB, node drains may terminate all 3 pods simultaneously.</li><li><strong>Remediation:</strong></li></ul>
+<pre><code class="language-bash">  # Add memory requests to the inflate deployment
+  kubectl patch deployment inflate -n default \
+    --type=&#x27;json&#x27; \
+    -p=&#x27;[{&quot;op&quot;:&quot;add&quot;,&quot;path&quot;:&quot;/spec/template/spec/containers/0/resources/requests/memory&quot;,&quot;value&quot;:&quot;128Mi&quot;}]&#x27;
+
+  # Create a PDB for inflate
+  cat &lt;&lt;EOF | kubectl apply -f -
+  apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  metadata:
+    name: inflate-pdb
+    namespace: default
+  spec:
+    minAvailable: 2
+    selector:
+      matchLabels:
+        app: inflate
+  EOF</code></pre>
+<h3>Rec 5: Add Readiness Probes to inflate and singleton-app</h3>
+<ul><li><strong>Severity:</strong> MEDIUM</li><li><strong>What we found:</strong> Both <code>inflate</code> and <code>singleton-app</code> are missing <code>readinessProbe</code> definitions. Without readiness probes, Kubernetes routes traffic to pods before they are ready, causing errors during rolling restarts.</li><li><strong>Remediation:</strong> Add appropriate readiness probes to both deployments based on the application&#x27;s health endpoint or command.</li></ul>
+<hr>
+<h2>Informational Findings</h2>
+<h3>Info 1: Cluster on Extended Support (additional cost in effect)</h3>
+<p>Kubernetes 1.32 standard support ended 2026-03-23. The cluster is currently on Extended Support, which runs until 2027-03-23. Extended Support carries an additional charge of ~$0.60/cluster/hour (~$432/month) on top of standard EKS pricing. Upgrading to 1.33 (standard support) eliminates this surcharge.</p>
+<h3>Info 2: Kubernetes 1.33 Anonymous Auth Default Tightening</h3>
+<p>Kubernetes 1.33 continues to tighten anonymous authentication defaults. The cluster has a <code>system:public-info-viewer</code> ClusterRoleBinding granting <code>system:unauthenticated</code> subjects read access to <code>/healthz</code>, <code>/livez</code>, <code>/readyz</code>, and <code>/version</code>. This is a default EKS-created binding. Review whether unauthenticated access to these endpoints is intentional. No action required if this is acceptable.</p>
+<pre><code class="language-bash"># Review the binding
+kubectl get clusterrolebinding system:public-info-viewer -o yaml
+
+# To remove if not needed
+kubectl delete clusterrolebinding system:public-info-viewer</code></pre>
+<h3>Info 3: Karpenter Uses IRSA (Pod Identity Not Yet Migrated)</h3>
+<p>Karpenter&#x27;s service account uses IRSA for IAM delegation. The cluster has the Pod Identity Agent installed. After the Karpenter upgrade, consider migrating to EKS Pod Identity for simpler credential management.</p>
+<h3>Info 4: inflate Has terminationGracePeriodSeconds=0</h3>
+<p>The <code>inflate</code> deployment sets <code>terminationGracePeriodSeconds: 0</code>, meaning pods are killed immediately on drain with no grace period. This is intentional for demo/scaling workloads but should be reviewed if <code>inflate</code> runs real workloads.</p>
+<hr>
+<h2>Evidence</h2>
+<h3>Add-on Inventory</h3>
+<table><tr><th>Add-on</th><th>Type</th><th>Version</th><th>Status</th><th>Latest for 1.33</th><th>Verdict</th><th>Source</th></tr><tr><td>vpc-cni</td><td>EKS Managed</td><td>v1.21.2-eksbuild.2</td><td>ACTIVE</td><td>v1.22.2-eksbuild.1</td><td>UPDATE_RECOMMENDED</td><td>managed</td></tr><tr><td>kube-proxy</td><td>EKS Managed</td><td>v1.32.13-eksbuild.14</td><td>ACTIVE</td><td>v1.33.10-eksbuild.13</td><td>UPDATE_RECOMMENDED</td><td>managed</td></tr><tr><td>eks-pod-identity-agent</td><td>EKS Managed</td><td>v1.3.10-eksbuild.3</td><td>ACTIVE</td><td>v1.3.10-eksbuild.3</td><td>COMPATIBLE</td><td>managed</td></tr><tr><td>coredns</td><td>Self-managed</td><td>v1.11.4-eksbuild.39</td><td>Running</td><td>v1.13.2-eksbuild.11 (EKS)</td><td>UPDATE_RECOMMENDED</td><td>self-managed</td></tr><tr><td>karpenter</td><td>Helm (OSS)</td><td>1.0.2</td><td>crash-looping</td><td>≥ 1.5 required</td><td><strong>INCOMPATIBLE</strong></td><td>https://karpenter.sh/docs/upgrading/compatibility/</td></tr></table>
+<h3>AWS Upgrade Insights</h3>
+<table><tr><th>Insight</th><th>Status</th><th>Notes</th></tr><tr><td>Kubelet version skew</td><td>✅ PASSING</td><td>All nodes at v1.32, matched to control plane</td></tr><tr><td>kube-proxy version skew</td><td>✅ PASSING</td><td>Currently matched; update needed post-upgrade</td></tr><tr><td>Cluster health issues</td><td>✅ PASSING</td><td>No health issues detected by AWS</td></tr><tr><td>EKS add-on version compatibility</td><td>✅ PASSING</td><td>All managed add-ons compatible with 1.33</td></tr><tr><td>Amazon Linux 2 compatibility</td><td>✅ PASSING</td><td>No AL2 nodes detected</td></tr></table>
+<h3>Node Group Summary</h3>
+<table><tr><th>Node Group</th><th>Kubelet</th><th>AMI Type</th><th>Instance</th><th>Zone</th><th>Skew</th><th>Status</th></tr><tr><td>Fargate (karpenter ns)</td><td>v1.32</td><td>Fargate Minimal</td><td>—</td><td>us-east-1a, 1b</td><td>1</td><td>✅ Auto-upgrades with CP</td></tr><tr><td>Karpenter Spot (c5a.xlarge)</td><td>v1.32</td><td>Bottlerocket 1.62.1</td><td>Spot</td><td>us-east-1b</td><td>1</td><td>✅ Karpenter will roll</td></tr><tr><td>Karpenter Spot (c6a.xlarge)</td><td>v1.32</td><td>Bottlerocket 1.62.1</td><td>Spot</td><td>us-east-1c</td><td>1</td><td>✅ Karpenter will roll</td></tr></table>
+<p>Note: No managed node groups. Fargate nodes upgrade automatically when the control plane upgrades. Karpenter-managed EC2 nodes will be rolled by Karpenter after the EC2NodeClass AMI family is updated to reference k8s-1.33 Bottlerocket AMIs.</p>
+<h3>Workload Risk Summary (non-system namespaces only)</h3>
+<table><tr><th>Workload</th><th>Replicas</th><th>Strategy</th><th>Readiness Probe</th><th>Memory Req</th><th>PDB</th><th>tgp</th><th>Risk Score</th></tr><tr><td>default/inflate</td><td>3</td><td>RollingUpdate</td><td>❌ missing</td><td>❌ missing</td><td>❌ none</td><td>0s</td><td>3 pts (probe+mem+no-pdb)</td></tr><tr><td>default/singleton-app</td><td>1</td><td>RollingUpdate</td><td>❌ missing</td><td>✅ 128Mi</td><td>✅ singleton-pdb (⛔ blocking)</td><td>30s</td><td>4 pts (single-replica+probe)</td></tr></table>
+<table><tr><th>PDB</th><th>Selector</th><th>disruptionsAllowed</th><th>Status</th></tr><tr><td>default/singleton-pdb</td><td>app=singleton-app</td><td><strong>0</strong></td><td>⛔ DRAIN BLOCKING</td></tr></table>
+<p><strong>Workload deduction breakdown:</strong></p>
+<ul><li>HIGH risks: singleton-app replicas=1 → 3 pts; sum=3 → min(3,8)=3</li><li>MEDIUM risks: inflate(probe+mem+no-pdb)=3 + singleton-app(probe)=1 + singleton-pdb(drain)=2 = 6 → min(6,4)=4</li><li>Total: min(3+4, 10) = <strong>7 pts</strong></li></ul>
+<hr>
+<h2>Upgrade Plan</h2>
+<h3>Pre-Upgrade Checklist</h3>
+<ul><li>[ ] <strong>BLOCKER:</strong> Repair and upgrade Karpenter to ≥ 1.5 (fix crash-loop first)</li><li>[ ] <strong>BLOCKER:</strong> Resolve drain-blocking singleton-pdb (scale to ≥2 replicas or relax PDB)</li><li>[ ] Update vpc-cni: <code>v1.21.2-eksbuild.2</code> → <code>v1.22.2-eksbuild.1</code></li><li>[ ] Update coredns (self-managed) or convert to EKS managed add-on</li><li>[ ] Tag current Terraform state: <code>git tag pre-upgrade-1.33</code></li><li>[ ] Verify all pods healthy: <code>kubectl get pods -A | grep -Ev &#x27;Running|Completed&#x27;</code></li><li>[ ] Confirm no pending node group operations</li></ul>
+<h3>Step 1: Repair Karpenter (Required First)</h3>
+<pre><code class="language-bash"># Check crash-loop root cause
+kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter --tail=100
+kubectl describe deployment -n karpenter karpenter
+
+# Fix root cause (check IAM, SubnetsReady condition, etc.)
+kubectl describe nodepool default
+
+# Upgrade Karpenter to ≥ 1.5 (upgrade in steps per compatibility matrix)
+helm upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
+  --version 1.5.0 \
+  --namespace karpenter \
+  --reuse-values \
+  --wait
+
+# Verify Karpenter is stable
+kubectl rollout status deployment/karpenter -n karpenter
+kubectl get pods -n karpenter</code></pre>
+<h3>Step 2: Update Add-ons Pre-Upgrade</h3>
+<pre><code class="language-bash"># Update vpc-cni
+aws eks update-addon \
+  --cluster-name ex-karpenter-apex \
+  --addon-name vpc-cni \
+  --addon-version v1.22.2-eksbuild.1 \
+  --region us-east-1
+
+# Wait for update to complete
+aws eks wait addon-active \
+  --cluster-name ex-karpenter-apex \
+  --addon-name vpc-cni \
+  --region us-east-1</code></pre>
+<h3>Step 3: Upgrade Control Plane</h3>
+<pre><code class="language-bash">aws eks update-cluster-version \
+  --name ex-karpenter-apex \
+  --kubernetes-version 1.33 \
+  --region us-east-1</code></pre>
+<h3>Step 4: Monitor Control Plane Upgrade Progress</h3>
+<pre><code class="language-bash"># Get the update ID from Step 3 output, then watch progress
+aws eks list-updates \
+  --name ex-karpenter-apex \
+  --region us-east-1
+
+aws eks describe-update \
+  --name ex-karpenter-apex \
+  --update-id &lt;UPDATE_ID&gt; \
+  --region us-east-1</code></pre>
+<p>Control plane upgrade typically takes 10-20 minutes. Fargate nodes will auto-upgrade to 1.33 automatically.</p>
+<h3>Step 5: Update kube-proxy Post-Upgrade</h3>
+<pre><code class="language-bash">aws eks update-addon \
+  --cluster-name ex-karpenter-apex \
+  --addon-name kube-proxy \
+  --addon-version v1.33.10-eksbuild.13 \
+  --region us-east-1</code></pre>
+<h3>Step 6: Roll Karpenter EC2 Nodes</h3>
+<p>After control plane upgrade, update EC2NodeClass to reference k8s-1.33 Bottlerocket AMIs:</p>
+<pre><code class="language-bash"># Update EC2NodeClass AMI selector
+kubectl edit ec2nodeclass default
+# Ensure amiFamily: Bottlerocket with appropriate k8s-1.33 alias
+
+# Force node rotation by cordoning and deleting existing nodes
+# Karpenter will provision replacement nodes on 1.33 Bottlerocket AMIs
+kubectl cordon ip-10-0-31-225.ec2.internal
+kubectl cordon ip-10-0-44-210.ec2.internal
+kubectl drain ip-10-0-31-225.ec2.internal --delete-emptydir-data --ignore-daemonsets
+kubectl drain ip-10-0-44-210.ec2.internal --delete-emptydir-data --ignore-daemonsets</code></pre>
+<h3>Step 7: Verify</h3>
+<pre><code class="language-bash"># All nodes on 1.33
+kubectl get nodes -o wide
+
+# All pods healthy
+kubectl get pods -A | grep -Ev &#x27;Running|Completed&#x27;
+
+# Karpenter healthy
+kubectl get pods -n karpenter
+kubectl describe nodepool default | grep -A5 &quot;Conditions:&quot;
+
+# Confirm add-on versions
+aws eks list-addons --cluster-name ex-karpenter-apex --region us-east-1 \
+  --query &#x27;addons&#x27; --output text | xargs -I{} aws eks describe-addon \
+  --cluster-name ex-karpenter-apex --addon-name {} --region us-east-1 \
+  --query &#x27;addon.{Name:addonName,Version:addonVersion,Status:status}&#x27; --output table</code></pre>
+<hr>
+<h2>AWS Reference Links</h2>
+<p><strong>EKS Upgrade Documentation</strong></p>
+<ul><li>EKS Upgrade Guide: https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html</li><li>Kubernetes Version Support Calendar: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html</li><li>EKS Extended Support: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-standard.html</li></ul>
+<p><strong>Karpenter</strong></p>
+<ul><li>Karpenter Compatibility Matrix: https://karpenter.sh/docs/upgrading/compatibility/</li><li>Karpenter Upgrade Guide: https://karpenter.sh/docs/upgrading/upgrade-guide/</li><li>Karpenter GitHub Releases: https://github.com/aws/karpenter-provider-aws/releases</li></ul>
+<p><strong>Add-ons</strong></p>
+<ul><li>EKS Managed Add-on Versions: https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html</li><li>vpc-cni Releases: https://github.com/aws/amazon-vpc-cni-k8s/releases</li><li>CoreDNS for EKS: https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html</li></ul>
+<p><strong>Workload Readiness</strong></p>
+<ul><li>Pod Disruption Budgets: https://docs.aws.amazon.com/eks/latest/best-practices/pod-disruption-budgets.html</li><li>Node Draining: https://docs.aws.amazon.com/eks/latest/userguide/node-updates-graceful.html</li><li>Bottlerocket AMI Families: https://docs.aws.amazon.com/eks/latest/userguide/eks-optimized-ami-bottlerocket.html</li></ul>
+<hr>
+<p><em>This report was generated by a Claude Code skill provided as sample code for educational and demonstration purposes only. Findings should be reviewed and validated before acting on them. See the project&#x27;s README and LICENSE for full terms.</em></p>
+</body>
+</html>

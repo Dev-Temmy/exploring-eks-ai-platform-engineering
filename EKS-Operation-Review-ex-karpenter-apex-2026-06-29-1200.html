@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EKS Operation Review Report</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6;color:#1a1a2e;background:#f0f2f5;padding:2rem}
+main{max-width:1100px;margin:0 auto;background:#fff;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.08);padding:3rem}
+h1{color:#0f1b61;border-bottom:3px solid #ff9900;padding-bottom:.5rem;margin-bottom:1.5rem;font-size:1.8rem}
+h2{color:#232f3e;margin:2rem 0 1rem;padding:.5rem 0;border-bottom:2px solid #e8e8e8;font-size:1.4rem}
+h3{color:#37475a;margin:1.5rem 0 .75rem;font-size:1.15rem}
+h4{color:#37475a;margin:1.2rem 0 .5rem;font-size:1.05rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0 1.5rem;font-size:.9rem}
+th{background:#232f3e;color:#fff;padding:10px 14px;text-align:left;font-weight:600}
+td{padding:8px 14px;border-bottom:1px solid #e8e8e8;vertical-align:top}
+tr:nth-child(even){background:#f8f9fa}
+tr:hover{background:#fff3e0}
+code{background:#f1f3f5;padding:2px 6px;border-radius:4px;font-size:.85em;color:#c7254e}
+pre{background:#1a1a2e;color:#e8e8e8;padding:1rem;border-radius:8px;overflow-x:auto;margin:1rem 0}
+pre code{background:none;color:inherit;padding:0}
+blockquote{border-left:4px solid #ff9900;background:#fff8e1;padding:.75rem 1rem;margin:1rem 0;border-radius:0 8px 8px 0}
+hr{border:none;border-top:2px solid #e8e8e8;margin:2rem 0}
+a{color:#0073bb;text-decoration:none}a:hover{text-decoration:underline}
+li{margin:.3rem 0 .3rem 1.5rem}
+ul,ol{margin:.5rem 0 1rem}
+strong{color:#16213e}
+p{margin:.5rem 0}
+.red{background:#fde8e8;color:#b71c1c;padding:2px 8px;border-radius:4px;font-weight:600;display:inline-block;font-size:.85em;min-width:60px;text-align:center}
+.amber{background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:4px;font-weight:600;display:inline-block;font-size:.85em;min-width:60px;text-align:center}
+.green{background:#e8f5e9;color:#1b5e20;padding:2px 8px;border-radius:4px;font-weight:600;display:inline-block;font-size:.85em;min-width:60px;text-align:center}
+.unknown{background:#e8eaf6;color:#283593;padding:2px 8px;border-radius:4px;font-weight:600;display:inline-block;font-size:.85em;min-width:60px;text-align:center}
+.score-bar{display:flex;gap:4px;margin:1rem 0}
+.score-bar div{height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:.8rem}
+.critical-box{background:#fde8e8;border:2px solid #ef5350;border-radius:8px;padding:1rem 1.25rem;margin:1rem 0}
+.quick-win{background:#e8f5e9;border:2px solid #66bb6a;border-radius:8px;padding:1rem 1.25rem;margin:1rem 0}
+.internal-banner{background:#fff3e0;border:2px solid #ff9900;border-radius:8px;padding:.75rem 1.25rem;margin:1rem 0;font-weight:600;color:#e65100}
+@media print{body{background:#fff;padding:0}main{box-shadow:none;padding:1rem}}
+</style></head><body><main>
+<h1>EKS Operation Review Report</h1>
+<p>Cluster: ex-karpenter-apex | Region: us-east-1 | Version: 1.32 (eks.46)</p>
+<p>Date: 2026-06-29 12:00</p>
+<hr>
+<h2>Executive Summary</h2>
+<p>The <code>ex-karpenter-apex</code> cluster is a Kubernetes 1.32 cluster provisioned via Terraform using <code>terraform-aws-modules/eks</code>, running a mixed compute strategy of Karpenter-managed Spot EC2 nodes plus Fargate for the Karpenter controller itself. The infrastructure foundation is sound — IaC provenance is confirmed, KMS at-rest encryption is enabled, OIDC is configured, and EKS Cluster Insights are fully passing for the next upgrade hop to 1.33. Node health is good with no resource pressure on any node. However, the overall maturity score is <strong>10.5% GREEN / 55.3% AMBER / 34.2% RED</strong>, indicating a cluster that has been deployed but not yet operationally hardened.</p>
+<p>The most critical findings fall into three categories. First, <strong>security posture</strong> is significantly exposed: the API server endpoint is publicly accessible to <code>0.0.0.0/0</code>, no Pod Security Admission labels exist on any namespace (meaning privileged containers are fully permitted), and no network policies are enforced. Second, <strong>observability is completely absent</strong>: there is no metrics-server, no log aggregation, no Container Insights, and no alerting of any kind — the cluster is operationally blind. Third, <strong>an active production incident exists</strong>: the Karpenter autoscaler has been crash-looping for 38+ hours with 445–461 pod restarts, meaning the cluster cannot scale out if demand increases; this was apparently not detected due to the lack of alerting. Additionally, the cluster is on Kubernetes 1.32, which exited standard support in March 2026 and is now accruing extended support charges (~$0.60/hr vs $0.10/hr).</p>
+<p>Addressing the RED findings should be tackled in two waves: immediately fix the Karpenter crash loop and the security exposure (PSA labels, endpoint restrictions), then build out the observability and CI/CD foundations. Many of the AMBER findings represent the normal gap between &quot;deployed&quot; and &quot;production-ready&quot; and can be addressed systematically over 90 days.</p>
+<hr>
+<h2>Maturity Score</h2>
+<table>
+<thead><tr><th>Rating</th><th>Count</th><th>Percentage</th></tr></thead>
+<tbody>
+<tr><td><span class="green">GREEN</span> GREEN</td><td>4</td><td>10.5%</td></tr>
+<tr><td><span class="amber">AMBER</span> AMBER</td><td>21</td><td>55.3%</td></tr>
+<tr><td><span class="red">RED</span> RED</td><td>13</td><td>34.2%</td></tr>
+<tr><td><span class="unknown">UNKNOWN</span> UNKNOWN</td><td>0</td><td>—</td></tr>
+</tbody></table>
+
+<p><strong>Total rated items:</strong> 38</p>
+<hr>
+<h2>Findings</h2>
+<h3>Section 01 — Cluster Lifecycle &amp; Upgrades</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>1.1 Control Plane Version Currency</td><td><span class="red">RED</span> RED</td><td>v1.32 — Standard Support ended March 23, 2026; on Extended Support for ~3 months, incurring $0.60/hr vs $0.10/hr</td><td>Plan upgrade path: 1.32 → 1.33 → 1.34 → 1.35. EKS Insights confirm 1.33 is unblocked.</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html">Version calendar</a> · <a href="https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html">Upgrade guide</a></td></tr>
+<tr><td>1.2 Data Plane Version Alignment</td><td><span class="green">GREEN</span> GREEN</td><td>All 4 nodes (2 Karpenter Spot EC2, 2 Fargate) running v1.32 matching control plane; no skew</td><td>No action required. Roll nodes as part of control-plane upgrade sequence.</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html">Managed node groups</a></td></tr>
+<tr><td>1.3 Upgrade Readiness &amp; Deprecated API Detection</td><td><span class="green">GREEN</span> GREEN</td><td>All 5 EKS Insights for 1.33 upgrade are PASSING; no PSP resources detected</td><td>No blockers for the 1.32 → 1.33 hop</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html">Version calendar</a></td></tr>
+<tr><td>1.4 Add-on Version Compatibility</td><td><span class="amber">AMBER</span> AMBER</td><td>vpc-cni v1.21.2 (latest: v1.22.2); kube-proxy v1.32.13-eksbuild.14 (latest: -eksbuild.16); coredns not managed as EKS add-on; eks-pod-identity-agent is current</td><td>Update vpc-cni and kube-proxy via <code>aws eks update-addon</code>; adopt coredns as EKS managed add-on</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html">Managed add-ons</a></td></tr>
+<tr><td>1.5 Upgrade Process Maturity</td><td><span class="amber">AMBER</span> AMBER</td><td>Terraform tags confirm IaC management; local state (no remote backend); no upgrade runbook evidence; upgradePolicy.supportType=EXTENDED</td><td>Document upgrade runbook; migrate Terraform state to S3 + DynamoDB; validate upgrades on non-prod first</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/cluster-upgrades.html">Upgrade best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 02 — Infrastructure as Code &amp; GitOps</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>2.1 Cluster Provisioned via IaC</td><td><span class="green">GREEN</span> GREEN</td><td>Terraform confirmed via workspace files and cluster tags (<code>terraform-aws-modules: eks</code>). terraform-aws-modules/eks module used.</td><td>Ensure all cluster changes flow through Terraform, not ad-hoc kubectl/console</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/">EKS best practices</a></td></tr>
+<tr><td>2.2 Terraform State Backend</td><td><span class="amber">AMBER</span> AMBER</td><td>State stored locally (<code>terraform.tfstate</code>) — no remote backend or state locking configured</td><td>Migrate to S3 + DynamoDB backend before a second operator touches the cluster</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/">EKS User Guide</a></td></tr>
+<tr><td>2.3 Workload Deployment via GitOps or CI/CD</td><td><span class="red">RED</span> RED</td><td>No GitOps controller (ArgoCD, Flux) detected; no CI/CD pipeline files; manifests applied imperatively</td><td>Adopt Flux CD or ArgoCD for continuous reconciliation; at minimum establish PR-based pipeline for kubectl apply</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/">EKS best practices</a></td></tr>
+<tr><td>2.4 Access Control &amp; RBAC in Code</td><td><span class="amber">AMBER</span> AMBER</td><td>Auth mode is API_AND_CONFIG_MAP (hybrid, not fully migrated to API mode); RBAC resources have no GitOps management labels; EC2 instance role has standing cluster-admin-equivalent via access entry</td><td>Migrate to pure API auth mode; tag RBAC resources with IaC ownership labels; scope instance role access to minimum required</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html">Access entries</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 03 — Access &amp; Identity</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>3.1 Pod-Level AWS Permissions (IRSA / Pod Identity)</td><td><span class="amber">AMBER</span> AMBER</td><td>Only Karpenter SA has IRSA; Pod Identity agent is ACTIVE with 0 associations; aws-node CNI uses the node IAM role (not least-privilege); no other workload has pod-level IAM</td><td>Migrate aws-node to IRSA; assign Pod Identity/IRSA to all AWS-calling workloads; enable IMDS hop-limit=1 to block pod metadata access</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html">IRSA</a> · <a href="https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html">Pod Identity</a></td></tr>
+<tr><td>3.2 Least Privilege RBAC</td><td><span class="amber">AMBER</span> AMBER</td><td>Kubernetes RBAC layer is clean (only system cluster-admin bindings); auth mode still API_AND_CONFIG_MAP; EC2 instance role has AmazonEKSClusterAdminPolicy via access entry (standing privilege)</td><td>Migrate to API-only auth mode; time-scope or replace standing cluster-admin access entry with least-privilege scoped policy</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/rbac-hardening.html">RBAC hardening</a> · <a href="https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html">Grant K8s access</a></td></tr>
+<tr><td>3.3 EKS API Server Endpoint &amp; Network Access</td><td><span class="red">RED</span> RED</td><td>Public endpoint open to <code>0.0.0.0/0</code>; private endpoint also enabled; audit logging enabled</td><td>Restrict <code>publicAccessCidrs</code> to known IP ranges or disable public endpoint; run <code>aws eks update-cluster-config</code></td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/cluster-endpoint.html">API server endpoint</a> · <a href="https://docs.aws.amazon.com/eks/latest/best-practices/security.html">Security best practices</a></td></tr>
+<tr><td>3.4 Pod Security Admission (PSA)</td><td><span class="red">RED</span> RED</td><td>Zero PSA labels on any namespace — no pod security enforcement or auditing anywhere; privileged containers are fully permitted</td><td>Apply PSA labels immediately: <code>privileged</code> enforce on kube-system/karpenter; <code>baseline</code> enforce on workload namespaces (start with <code>warn</code>/<code>audit</code> mode first)</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/pod-security.html">Pod Security Standards</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 04 — Observability</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>4.1 EKS Control Plane Logging</td><td><span class="amber">AMBER</span> AMBER</td><td>api, audit, authenticator logs enabled (90-day retention); controllerManager and scheduler disabled; no workload log groups</td><td>Enable controllerManager and scheduler log types (<code>aws eks update-cluster-config --logging</code>)</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html">Control plane logging</a></td></tr>
+<tr><td>4.2 Metrics Collection &amp; Dashboards</td><td><span class="red">RED</span> RED</td><td>No metrics-server, no Container Insights, no Prometheus, no Grafana — cluster has zero metrics visibility; HPA is non-functional without metrics-server</td><td>Deploy metrics-server immediately (prerequisite for HPA); enable Container Insights add-on or deploy kube-prometheus-stack</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability overview</a></td></tr>
+<tr><td>4.3 Alerting Defined and Actionable</td><td><span class="red">RED</span> RED</td><td>No Prometheus Alertmanager, no CloudWatch alarms for EKS/ContainerInsights — zero alerting configured</td><td>Deploy Alertmanager or create CloudWatch alarms for NodeNotReady, PodCrashLooping, IP exhaustion as a minimum viable baseline</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability overview</a></td></tr>
+<tr><td>4.4 Centralized Log Aggregation</td><td><span class="red">RED</span> RED</td><td>No Fluent Bit DaemonSet, no CloudWatch agent, no OTEL collector — teams must use <code>kubectl logs</code> for any log access</td><td>Deploy AWS for Fluent Bit DaemonSet to ship pod logs to CloudWatch; consider ADOT for traces</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability overview</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 05 — Workload Configuration</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>5.1 Resource Requests and Limits</td><td><span class="amber">AMBER</span> AMBER</td><td>4 of 14 pods missing requests (karpenter controller x2, eks-pod-identity-agent x2); no LimitRange or ResourceQuota in any namespace</td><td>Add requests/limits to karpenter and pod-identity-agent; create LimitRange in default namespace</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>5.2 Health Probes Configured</td><td><span class="red">RED</span> RED</td><td><code>inflate</code> and <code>singleton-app</code> deployments have no readiness or liveness probes; karpenter and coredns are correctly configured</td><td>Add readinessProbe and livenessProbe to inflate and singleton-app; without readiness probe traffic is routed to unready pods</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>5.3 Pod Disruption Budgets (PDBs)</td><td><span class="amber">AMBER</span> AMBER</td><td>PDBs exist for singleton-app, karpenter, coredns; singleton-pdb is broken (minAvailable=1 on 1-replica deployment → disruptionsAllowed=0, blocking all node drains); inflate (3 replicas) has no PDB</td><td>Fix singleton-pdb (scale to 2 replicas or set maxUnavailable=1); add PDB for inflate</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>5.4 LimitRange / ResourceQuota</td><td><span class="amber">AMBER</span> AMBER</td><td>No LimitRange or ResourceQuota in any namespace; no enforcement of default requests</td><td>Create LimitRange in default namespace and any future tenant namespaces</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>5.5 Persistent Volume &amp; Stateful Workload Config</td><td><span class="red">RED</span> RED</td><td>Only <code>gp2</code> StorageClass using legacy in-tree provisioner (<code>kubernetes.io/aws-ebs</code>); no EBS CSI driver; no snapshot controller; no default StorageClass set; EFS CSIDriver registered but no StorageClass</td><td>Install aws-ebs-csi-driver EKS add-on; create gp3 StorageClass as default; deploy snapshot controller</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html">EBS CSI driver</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 06 — Networking</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>6.1 VPC and Subnet IP Capacity</td><td><span class="amber">AMBER</span> AMBER</td><td>~12,961 available IPs across 6 subnets; prefix delegation disabled (ENABLE_PREFIX_DELEGATION=false); WARM_PREFIX_TARGET=1 set but ineffective</td><td>Enable ENABLE_PREFIX_DELEGATION=true on aws-node DaemonSet; patch node annotation; coordinate with node roll</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses.html">Prefix delegation</a> · <a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html">VPC CNI</a></td></tr>
+<tr><td>6.2 CoreDNS Health and Scaling</td><td><span class="amber">AMBER</span> AMBER</td><td>2 replicas with soft AZ spread (ScheduleAnyway); no HPA; no NodeLocal DNSCache; adequate at 14 pods but will become a bottleneck as cluster scales</td><td>Deploy NodeLocal DNSCache DaemonSet; add CoreDNS HPA (1 replica per 8 nodes rule); harden spread to DoNotSchedule</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html">CoreDNS</a> · <a href="https://docs.aws.amazon.com/eks/latest/best-practices/networking.html">Networking best practices</a></td></tr>
+<tr><td>6.3 Network Policies &amp; Segmentation</td><td><span class="amber">AMBER</span> AMBER</td><td>Zero NetworkPolicies cluster-wide; ENABLE_NETWORK_POLICY absent from aws-node (enforcement disabled); all pods communicate freely</td><td>Enable ENABLE_NETWORK_POLICY=true on aws-node; implement default-deny NetworkPolicies per namespace; add explicit allow policies</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/networking.html">Networking best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 07 — Autoscaling</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>7.1 Cluster Autoscaling Strategy</td><td><span class="amber">AMBER</span> AMBER</td><td>Karpenter v1.0.2 present (correct — no conflicting CAS); NodePool consolidationPolicy=WhenEmpty (not WhenUnderutilized); NodePool shows SubnetsReady=False/UnhealthyDependents (scale-out blocked until fixed); no memory limit on NodePool</td><td>Fix EC2NodeClass subnet issue (SubnetsReady=False) urgently; change consolidationPolicy to WhenUnderutilized; add memory limit to NodePool</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/karpenter.html">Karpenter best practices</a></td></tr>
+<tr><td>7.2 Horizontal Pod Autoscaler (HPA)</td><td><span class="amber">AMBER</span> AMBER</td><td>No HPAs, KEDA ScaledObjects, or VPA exist anywhere; inflate and singleton-app have static replica counts; no metrics-server (HPA dependency)</td><td>Deploy metrics-server; add HPA to inflate; deploy VPA in recommendation mode to right-size requests</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/scalability.html">Scalability best practices</a></td></tr>
+<tr><td>7.3 Pod Topology Spread &amp; AZ Resilience</td><td><span class="amber">AMBER</span> AMBER</td><td>inflate and singleton-app have neither topologySpreadConstraints nor podAntiAffinity; karpenter and coredns are correctly spread; all 3 inflate replicas could land in one AZ</td><td>Add topologySpreadConstraints to inflate (maxSkew:1, zone key, DoNotSchedule); review singleton-app AZ placement</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/scalability.html">Scalability best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 08 — Deployment Practices</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>8.1 Deployment Strategy &amp; Rollback</td><td><span class="amber">AMBER</span> AMBER</td><td>All deployments use RollingUpdate; inflate has terminationGracePeriodSeconds=0 (forceful kill, drops in-flight requests); no preStop hooks; no Argo Rollouts or Flagger for progressive delivery</td><td>Fix inflate terminationGracePeriodSeconds to 30s; add preStop sleep hooks to all externally-facing deployments</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>8.2 Image Tag Hygiene</td><td><span class="red">RED</span> RED</td><td>singleton-app running <code>nginx:latest</code> (mutable, non-deterministic deployments; rollbacks unreliable); no ECR repositories found</td><td>Pin to explicit version tag (e.g., <code>nginx:1.27.0</code>) or digest; enforce via Kyverno/OPA admission policy prohibiting <code>:latest</code> in production</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>8.3 CI/CD Pipeline Integration</td><td><span class="red">RED</span> RED</td><td>No CI/CD pipeline (no GitHub Actions, GitLab CI, ArgoCD, or Flux); no image scanning; manifests applied imperatively; no audit trail of deployments</td><td>Adopt GitOps (ArgoCD or Flux); implement CI pipeline with image scanning (Trivy/ECR scan) and admission gates</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 09 — Operational Processes</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>9.1 Cluster Health Indicators</td><td><span class="red">RED</span> RED</td><td>Karpenter crash-looping for 38+ hours (445–461 pod restarts); one replica currently NotReady; BackOff events in last hour; autoscaler is broken — cluster cannot scale out</td><td>Pull previous pod logs (<code>kubectl logs -n karpenter &lt;pod&gt; --previous</code>); fix IAM/NodePool/EC2NodeClass root cause; consider running Karpenter on dedicated MNG</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>9.2 On-Call Rotation &amp; Scheduling</td><td><span class="amber">AMBER</span> AMBER</td><td>No pending pods now; but Karpenter down means no scale-out capability; Fargate nodes show InvalidDiskCapacity and CgroupV1 warnings</td><td>Resolve Karpenter crash loop; investigate Fargate platform version for InvalidDiskCapacity; plan cgroup v2 migration</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>9.3 Disaster Recovery &amp; Backup</td><td><span class="amber">AMBER</span> AMBER</td><td>No Velero, no VolumeSnapshot CRD, no StatefulSets — no immediate data at risk; but zero backup posture if stateful workloads are introduced</td><td>Install Velero and VolumeSnapshot CRD now, before stateful workloads are deployed; define and document RTO/RPO</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>9.4 Operational Process Maturity</td><td><span class="red">RED</span> RED</td><td>No runbooks, no alerting (confirmed by 38hr undetected Karpenter crash loop), no documented on-call process; no PIR evidence</td><td>Create runbooks for critical component failures starting with Karpenter; configure CloudWatch alarms on pod restart counts; define on-call rotation</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Section 10 — Add-on &amp; Component Management</h3>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Current State</th><th>Recommendation</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>10.1 Core Add-ons Managed via EKS Managed Add-ons</td><td><span class="amber">AMBER</span> AMBER</td><td>3 managed add-ons: eks-pod-identity-agent (current), kube-proxy (2 builds behind), vpc-cni (1 minor behind); coredns is self-managed (not an EKS add-on); eks-node-monitoring-agent not installed</td><td>Update vpc-cni and kube-proxy; adopt coredns as EKS managed add-on; install eks-node-monitoring-agent</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html">Managed add-ons</a></td></tr>
+<tr><td>10.2 Node Health Monitoring &amp; Auto-Repair</td><td><span class="green">GREEN</span> GREEN</td><td>All 4 nodes report Ready=True; no MemoryPressure, DiskPressure, or PIDPressure on any node; EKS Insights confirm no cluster health issues</td><td>No immediate action; install eks-node-monitoring-agent for enhanced EC2 node telemetry</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/node-health.html">Node health &amp; auto-repair</a></td></tr>
+<tr><td>10.3 EKS Cluster Insights Reviewed</td><td><span class="amber">AMBER</span> AMBER</td><td>All 5 upgrade-readiness Insights are PASSING for 1.33; Karpenter is self-managed via Helm (no lifecycle management by EKS); eks-node-monitoring-agent absent reduces insight coverage</td><td>Track Karpenter Helm releases; install eks-node-monitoring-agent for broader insight coverage</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html">Managed add-ons</a></td></tr>
+</tbody></table>
+
+<hr>
+<h2>Prioritized Actions</h2>
+<h3>Critical — Address within 30 days</h3>
+<p>*Ordered by blast radius: security → availability → cost*</p>
+<table>
+<thead><tr><th>#</th><th>Finding</th><th>Action</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>3.3 — API Server Endpoint <span class="red">RED</span></td><td>Restrict <code>publicAccessCidrs</code> to known corporate/VPN IP ranges: <code>aws eks update-cluster-config --name ex-karpenter-apex --resources-vpc-config publicAccessCidrs=&lt;YOUR_CIDR&gt;</code></td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/cluster-endpoint.html">API server endpoint</a></td></tr>
+<tr><td>2</td><td>3.4 — Pod Security Admission <span class="red">RED</span></td><td>Apply PSA labels to all namespaces; start with <code>warn</code>/<code>audit</code> mode, then <code>enforce</code>: <code>kubectl label ns kube-system pod-security.kubernetes.io/enforce=privileged</code> and <code>kubectl label ns default pod-security.kubernetes.io/warn=baseline</code></td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/pod-security.html">Pod Security Standards</a></td></tr>
+<tr><td>3</td><td>9.1 — Karpenter Crash Loop <span class="red">RED</span></td><td>P1 incident: <code>kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter --previous</code>; fix IAM/EC2NodeClass subnet root cause; restore autoscaling capability</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/karpenter.html">Karpenter best practices</a></td></tr>
+<tr><td>4</td><td>4.3 — No Alerting <span class="red">RED</span></td><td>Create CloudWatch alarms for Karpenter restart count (threshold ≥ 5), NodeNotReady, and PodCrashLooping; these are the minimum viable alerts given the current active incident</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability overview</a></td></tr>
+<tr><td>5</td><td>5.2 — No Health Probes <span class="red">RED</span></td><td>Add readinessProbe and livenessProbe to <code>inflate</code> and <code>singleton-app</code> deployments to prevent traffic routing to unready pods</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>6</td><td>4.2 — No Metrics Collection <span class="red">RED</span></td><td>Deploy metrics-server (prerequisite for HPA); then enable Container Insights add-on for CloudWatch dashboards</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability overview</a></td></tr>
+<tr><td>7</td><td>4.4 — No Log Aggregation <span class="red">RED</span></td><td>Deploy AWS for Fluent Bit DaemonSet to ship pod logs to CloudWatch; set log group retention policy</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability overview</a></td></tr>
+<tr><td>8</td><td>9.4 — No Operational Process <span class="red">RED</span></td><td>Document runbooks for Karpenter failure, node NotReady, pod CrashLoopBackOff; define on-call rotation; link runbooks from alert definitions</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>9</td><td>2.3 — No GitOps <span class="red">RED</span></td><td>Install ArgoCD or Flux for continuous reconciliation; at minimum, move to PR-based pipeline for all manifest changes</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/">EKS best practices</a></td></tr>
+<tr><td>10</td><td>8.2 — nginx:latest Image Tag <span class="red">RED</span></td><td>Replace <code>nginx:latest</code> in singleton-app with explicit pinned version (<code>nginx:1.27.0</code>); enforce no-latest via admission policy</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>11</td><td>8.3 — No CI/CD Pipeline <span class="red">RED</span></td><td>Adopt GitOps (ArgoCD/Flux) + CI pipeline with image scanning; at minimum version-control all manifests and use pipeline for apply</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>12</td><td>5.5 — Legacy In-Tree EBS Provisioner <span class="red">RED</span></td><td>Install <code>aws-ebs-csi-driver</code> EKS managed add-on; create gp3 StorageClass; set as cluster default; remove or demote gp2</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html">EBS CSI driver</a></td></tr>
+<tr><td>13</td><td>1.1 — Extended Support Billing <span class="red">RED</span></td><td>Plan upgrade: 1.32 → 1.33 → 1.34 → 1.35; EKS Insights are all PASSING for 1.33; estimated billing exposure ~$4,300/month at $0.60/hr</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html">Upgrade guide</a> · <a href="https://docs.aws.amazon.com/eks/latest/best-practices/cluster-upgrades.html">Upgrade best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Important — Address within 90 days</h3>
+<table>
+<thead><tr><th>#</th><th>Finding</th><th>Action</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.4 — Add-on Version Currency <span class="amber">AMBER</span></td><td>Update vpc-cni to v1.22.2-eksbuild.1; update kube-proxy to v1.32.13-eksbuild.16: <code>aws eks update-addon</code> for each</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html">Managed add-ons</a></td></tr>
+<tr><td>2</td><td>1.5 — Upgrade Process Maturity <span class="amber">AMBER</span></td><td>Document upgrade runbook; migrate Terraform state to S3+DynamoDB backend</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/cluster-upgrades.html">Upgrade best practices</a></td></tr>
+<tr><td>3</td><td>2.2 — Terraform Local State <span class="amber">AMBER</span></td><td>Migrate to remote backend: <code>terraform { backend &quot;s3&quot; { bucket = &quot;...&quot; key = &quot;...&quot; region = &quot;us-east-1&quot; } }</code> + DynamoDB lock table</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/">EKS best practices</a></td></tr>
+<tr><td>4</td><td>2.4 — RBAC in Code <span class="amber">AMBER</span></td><td>Migrate from API_AND_CONFIG_MAP to API-only auth mode; tag RBAC resources with IaC ownership; audit EC2 instance role cluster-admin access entry</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html">Access entries</a></td></tr>
+<tr><td>5</td><td>3.1 — Pod Identity Adoption <span class="amber">AMBER</span></td><td>Migrate aws-node CNI to IRSA; create Pod Identity associations for new workloads; enable IMDS hop-limit=1</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html">Pod Identity</a></td></tr>
+<tr><td>6</td><td>3.2 — RBAC Least Privilege <span class="amber">AMBER</span></td><td>Migrate to API-only auth mode; scope standing EC2 instance role access entry to minimum required permissions</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/rbac-hardening.html">RBAC hardening</a></td></tr>
+<tr><td>7</td><td>4.1 — Control Plane Logging <span class="amber">AMBER</span></td><td>Enable controllerManager and scheduler log types: <code>aws eks update-cluster-config --logging &#x27;{&quot;clusterLogging&quot;:[{&quot;types&quot;:[&quot;api&quot;,&quot;audit&quot;,&quot;authenticator&quot;,&quot;controllerManager&quot;,&quot;scheduler&quot;],&quot;enabled&quot;:true}]}&#x27;</code></td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html">Control plane logging</a></td></tr>
+<tr><td>8</td><td>5.1 — Resource Requests/Limits <span class="amber">AMBER</span></td><td>Add requests/limits to karpenter controller and eks-pod-identity-agent; create LimitRange in default namespace</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>9</td><td>5.3 — PDB Misconfiguration <span class="amber">AMBER</span></td><td>Fix singleton-pdb (scale to 2 replicas or change to maxUnavailable=1); add PDB for inflate</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>10</td><td>5.4 — No LimitRange/ResourceQuota <span class="amber">AMBER</span></td><td>Create LimitRange and ResourceQuota in default and all tenant namespaces</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>11</td><td>6.1 — Prefix Delegation Disabled <span class="amber">AMBER</span></td><td>Enable ENABLE_PREFIX_DELEGATION=true; patch aws-node DaemonSet env var; roll nodes to activate</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses.html">Prefix delegation</a></td></tr>
+<tr><td>12</td><td>6.2 — CoreDNS Scaling <span class="amber">AMBER</span></td><td>Deploy NodeLocal DNSCache; add CoreDNS HPA; change topology spread to DoNotSchedule</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html">CoreDNS</a></td></tr>
+<tr><td>13</td><td>6.3 — Network Policies <span class="amber">AMBER</span></td><td>Enable ENABLE_NETWORK_POLICY on aws-node; apply default-deny NetworkPolicy per namespace; add explicit allow policies</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/networking.html">Networking best practices</a></td></tr>
+<tr><td>14</td><td>7.1 — Karpenter Consolidation <span class="amber">AMBER</span></td><td>Fix EC2NodeClass SubnetsReady=False; change consolidationPolicy to WhenUnderutilized; add memory limit to NodePool</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/karpenter.html">Karpenter best practices</a></td></tr>
+<tr><td>15</td><td>7.2 — No HPAs <span class="amber">AMBER</span></td><td>Add HPA to inflate once metrics-server is deployed; deploy VPA in recommendation mode</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/scalability.html">Scalability best practices</a></td></tr>
+<tr><td>16</td><td>7.3 — No Topology Spread <span class="amber">AMBER</span></td><td>Add topologySpreadConstraints to inflate (zone key, maxSkew=1, DoNotSchedule)</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/scalability.html">Scalability best practices</a></td></tr>
+<tr><td>17</td><td>8.1 — Deployment Rollback / Graceful Shutdown <span class="amber">AMBER</span></td><td>Fix inflate terminationGracePeriodSeconds=0 → 30s; add preStop sleep hooks to all externally-facing deployments</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>18</td><td>9.2 — Scheduling Health <span class="amber">AMBER</span></td><td>Investigate Fargate InvalidDiskCapacity warning; plan cgroup v2 migration; restore Karpenter after 9.1 fix</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>19</td><td>9.3 — Backup Strategy <span class="amber">AMBER</span></td><td>Install Velero and VolumeSnapshot CRD; define RTO/RPO; schedule backup validation drills</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>20</td><td>10.1 — Add-on Lifecycle <span class="amber">AMBER</span></td><td>Adopt coredns as EKS managed add-on; install eks-node-monitoring-agent</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html">Managed add-ons</a></td></tr>
+<tr><td>21</td><td>10.3 — Cluster Insights Coverage <span class="amber">AMBER</span></td><td>Install eks-node-monitoring-agent for enhanced EC2 node insights; track Karpenter Helm release cadence</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/node-health.html">Node health &amp; auto-repair</a></td></tr>
+</tbody></table>
+
+<hr>
+<h3>Quick Wins — Under 1 Hour Each</h3>
+<table>
+<thead><tr><th>#</th><th>Finding</th><th>Action</th><th>Effort</th><th>Impact</th><th>References</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>3.4 — PSA Labels <span class="red">RED</span></td><td><code>kubectl label ns kube-system pod-security.kubernetes.io/warn=baseline</code> (repeat for each ns)</td><td>10 min</td><td>Immediate audit visibility into pod security violations</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/pod-security.html">Pod Security Standards</a></td></tr>
+<tr><td>2</td><td>4.1 — Enable Missing Log Types <span class="amber">AMBER</span></td><td><code>aws eks update-cluster-config</code> to enable controllerManager + scheduler logs</td><td>5 min</td><td>Complete control plane audit surface</td><td><a href="https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html">Control plane logging</a></td></tr>
+<tr><td>3</td><td>8.2 — Pin nginx:latest <span class="red">RED</span></td><td>Edit singleton-app Deployment: <code>image: nginx:1.27.0</code></td><td>5 min</td><td>Deterministic, rollback-safe image</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>4</td><td>5.4 — Create LimitRange <span class="amber">AMBER</span></td><td>Apply a LimitRange manifest to default namespace with sensible CPU/memory defaults</td><td>15 min</td><td>Prevents unbounded pod resource consumption</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+<tr><td>5</td><td>6.3 — Enable Network Policy Controller <span class="amber">AMBER</span></td><td><code>kubectl patch ds aws-node -n kube-system --type merge -p &#x27;{&quot;spec&quot;:{&quot;template&quot;:{&quot;spec&quot;:{&quot;containers&quot;:[{&quot;name&quot;:&quot;aws-node&quot;,&quot;env&quot;:[{&quot;name&quot;:&quot;ENABLE_NETWORK_POLICY&quot;,&quot;value&quot;:&quot;true&quot;}]}]}}}}&#x27;</code></td><td>10 min</td><td>Activates NetworkPolicy enforcement — prepares for policies to have effect</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/networking.html">Networking best practices</a></td></tr>
+<tr><td>6</td><td>8.1 — Fix inflate terminationGracePeriodSeconds <span class="amber">AMBER</span></td><td>Patch inflate Deployment: set <code>terminationGracePeriodSeconds: 30</code></td><td>5 min</td><td>Prevents dropped requests during pod termination</td><td><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability best practices</a></td></tr>
+</tbody></table>
+
+<hr>
+<h2>Items to Investigate Manually</h2>
+<p>All items below were rated UNKNOWN or have process-dependent aspects that cannot be detected from cluster state alone.</p>
+<p><strong>9.1 — Operational Runbooks</strong></p>
+<ul>
+<li>Do you have documented runbooks for: node NotReady, Karpenter controller crash, IP exhaustion, DNS failures?</li>
+<li>Are runbooks linked from alert definitions?</li>
+<li>Who owns the Karpenter crash loop (38 hours without remediation) — is there an on-call process?</li>
+</ul>
+<p><strong>9.2 — On-Call Rotation</strong></p>
+<ul>
+<li>Is there a formal on-call rotation for this cluster?</li>
+<li>What is the escalation path when on-call cannot resolve within 30 minutes?</li>
+<li>What AWS Support plan is active on this account?</li>
+</ul>
+<p><strong>9.3 — Disaster Recovery</strong></p>
+<ul>
+<li>Has a restore from backup ever been tested?</li>
+<li>Are etcd snapshots or cluster configuration backups validated periodically?</li>
+</ul>
+<p><strong>7.1 — Karpenter EC2NodeClass Subnet Issue</strong></p>
+<ul>
+<li>What does <code>kubectl describe ec2nodeclass default</code> show for the SubnetsReady condition?</li>
+<li>Are the Karpenter subnet tags (<code>karpenter.sh/discovery: ex-karpenter-apex</code>) present on the correct subnets?</li>
+</ul>
+<p><strong>6.1 — Subnet Sharing</strong></p>
+<ul>
+<li>Are the cluster subnets shared with other workloads or accounts? (Affects available IP headroom calculation)</li>
+</ul>
+<hr>
+<h2>AWS Reference Links</h2>
+<h3>Cluster Lifecycle &amp; Upgrades</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html">EKS Version Calendar</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html">Upgrade Cluster</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/cluster-upgrades.html">Upgrade Best Practices</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/platform-versions.html">Platform Versions</a></li>
+</ul>
+<h3>Infrastructure as Code &amp; GitOps</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/">EKS Best Practices Guide</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/">EKS User Guide</a></li>
+</ul>
+<h3>Access &amp; Identity</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html">IRSA</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html">EKS Pod Identity</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html">Access Entries</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html">Grant Kubernetes Access</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/rbac-hardening.html">RBAC Hardening</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/cluster-endpoint.html">API Server Endpoint</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/security.html">Security Best Practices</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/pod-security.html">Pod Security Standards</a></li>
+</ul>
+<h3>Observability</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html">Control Plane Logging</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/eks-observe.html">Observability Overview</a></li>
+</ul>
+<h3>Workload Configuration</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html">EBS CSI Driver</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html">Reliability Best Practices</a></li>
+</ul>
+<h3>Networking</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html">VPC CNI</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses.html">Prefix Delegation</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html">CoreDNS Management</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/networking.html">Networking Best Practices</a></li>
+</ul>
+<h3>Autoscaling</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/karpenter.html">Karpenter Best Practices</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/scalability.html">Scalability Best Practices</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt.html">Cost Optimization</a></li>
+</ul>
+<h3>Add-on Management</h3>
+<ul>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/managing-add-ons.html">Managing Add-ons</a></li>
+<li><a href="https://docs.aws.amazon.com/eks/latest/userguide/node-health.html">Node Health &amp; Auto-Repair</a></li>
+</ul>
+<hr>
+<p>*This report was generated by a Claude Code skill provided as sample code for educational and demonstration purposes only. Findings should be reviewed and validated before acting on them. See the project&#x27;s README and LICENSE for full terms.*</p>
+</main></body></html>

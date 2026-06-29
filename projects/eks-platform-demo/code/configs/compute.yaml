@@ -1,0 +1,56 @@
+provisioner: karpenter
+karpenter_version: v1.13.0
+
+# All NodePools use Graviton (arm64) except GPU pools
+node_pools:
+  default:
+    instance_types: [c7g.large, c7g.xlarge, m7g.large, m7g.xlarge]
+    capacity_type: spot
+    arch: arm64
+    consolidation: true
+    workload_label: default
+
+  batch:
+    instance_types: [c7g.2xlarge, c7g.4xlarge, r7g.2xlarge, r7g.4xlarge]
+    capacity_type: spot
+    arch: arm64
+    consolidation: true
+    workload_label: batch
+
+  gpu-inference:
+    instance_types: [g5.xlarge, g5.2xlarge, inf2.xlarge]
+    capacity_type: on-demand
+    consolidation: false        # Keep warm for latency
+    workload_label: gpu-inference
+    az_pinning: true            # G5/Inf2 AZ availability is uneven
+
+  gpu-training:
+    instance_types: [p4d.24xlarge, g5.12xlarge, g5.48xlarge]
+    capacity_type: on-demand    # Override to spot per-job via nodeSelector
+    consolidation: false
+    workload_label: gpu-training
+
+  platform:
+    instance_types: [m7g.large, m7g.xlarge]
+    capacity_type: on-demand    # Never interrupt platform addons
+    arch: arm64
+    consolidation: false
+    workload_label: platform
+
+# Air-gapped: containerd mirror to private ECR
+containerd_mirrors:
+  docker.io: "https://624870858413.dkr.ecr.us-east-1.amazonaws.com/docker-hub"
+  quay.io: "https://624870858413.dkr.ecr.us-east-1.amazonaws.com/quay"
+  ghcr.io: "https://624870858413.dkr.ecr.us-east-1.amazonaws.com/ghcr"
+  public.ecr.aws: "https://624870858413.dkr.ecr.us-east-1.amazonaws.com/ecr-public"
+
+node_defaults:
+  ami_type: AL2023_ARM_64_STANDARD    # Graviton default; GPU pools override
+  ebs:
+    volume_type: gp3
+    volume_size: 100
+    encrypted: true
+    iops: 3000
+    throughput: 125
+  imdsv2: required
+  imds_hop_limit: 1

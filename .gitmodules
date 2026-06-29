@@ -1,0 +1,3 @@
+[submodule "sample-apex-skills"]
+	path = sample-apex-skills
+	url = https://github.com/aws-samples/sample-apex-skills.git

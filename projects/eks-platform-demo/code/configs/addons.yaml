@@ -1,0 +1,87 @@
+eks_addons:
+  vpc-cni:
+    most_recent: true
+    before_compute: true       # MANDATORY: Prefix Delegation must be set before nodes join
+    configuration_values:
+      env:
+        ENABLE_PREFIX_DELEGATION: "true"
+        WARM_PREFIX_TARGET: "1"
+      enableNetworkPolicy: "true"
+  coredns:
+    most_recent: true
+  kube-proxy:
+    most_recent: true
+  aws-ebs-csi-driver:
+    most_recent: true
+  aws-efs-csi-driver:
+    most_recent: true
+  eks-pod-identity-agent:
+    most_recent: true
+    before_compute: true       # MANDATORY: Pod Identity must be ready before workloads start
+
+# Phase 1: Webhooks (failurePolicy: Fail) — deployed first with wait: true
+# Phase 2: All other addons — depend on Phase 1
+
+phase1_addons:
+  aws_load_balancer_controller:
+    enabled: true
+    chart_version: "3.4.0"
+    wait: true
+    set:
+      - name: vpcId
+        value: "vpc-0c467ed400a15ef9a"
+      - name: replicaCount
+        value: "2"
+      - name: image.repository
+        value: "624870858413.dkr.ecr.us-east-1.amazonaws.com/ecr-public/eks/aws-load-balancer-controller"
+
+phase2_addons:
+  metrics_server:
+    enabled: true
+    chart_version: "3.13.1"
+    set:
+      - name: image.repository
+        value: "624870858413.dkr.ecr.us-east-1.amazonaws.com/ecr-public/k8s/metrics-server"
+
+  external_secrets:
+    enabled: true
+    chart_version: "2.7.0"
+    set:
+      - name: image.repository
+        value: "624870858413.dkr.ecr.us-east-1.amazonaws.com/ghcr/external-secrets/external-secrets"
+      - name: replicaCount
+        value: "2"
+
+  velero:
+    enabled: true
+    chart_version: "12.1.0"
+    auth: pod_identity
+    set:
+      - name: credentials.useSecret
+        value: "false"
+      - name: upgradeCRDs
+        value: "false"
+      - name: kubectl.image.tag
+        value: "1.32"
+      - name: image.repository
+        value: "624870858413.dkr.ecr.us-east-1.amazonaws.com/docker-hub/velero/velero"
+
+  amazon_cloudwatch_observability:
+    enabled: true
+
+custom_addons:
+  kyverno:
+    enabled: true
+    chart: kyverno
+    chart_version: "3.8.1"
+    repository: "oci://624870858413.dkr.ecr.us-east-1.amazonaws.com/kyverno"
+    namespace: kyverno
+    set:
+      - name: replicaCount
+        value: "3"
+      - name: admissionController.replicas
+        value: "3"
+      - name: image.repository
+        value: "624870858413.dkr.ecr.us-east-1.amazonaws.com/ghcr/kyverno/kyverno"
+  multus:
+    enabled: false             # BROKEN: thick-plugin pod-lookup race — never enable
